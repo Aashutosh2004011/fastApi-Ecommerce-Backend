@@ -25,10 +25,21 @@ from .router import product
 from fastapi.responses import JSONResponse
 from jose import JWTError, ExpiredSignatureError
 
-app = FastAPI()
+app = FastAPI(
+    title="FastAPI E-commerce Backend",
+    description="A comprehensive e-commerce backend API",
+    version="1.0.0"
+)
+
+# Get allowed origins from environment variable, fallback to localhost
+ALLOWED_ORIGINS = os.getenv(
+    "ALLOWED_ORIGINS",
+    "http://localhost:5173,http://localhost:3000"
+).split(",")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -42,20 +53,22 @@ async def auth_middleware(request: Request, call_next):
         response = await call_next(request)
         return response
     except ExpiredSignatureError:
+        origin = request.headers.get("origin", ALLOWED_ORIGINS[0])
         return JSONResponse(
             status_code=401,
             content={"detail": "Signature has expired"},
             headers={
-                "Access-Control-Allow-Origin": "http://localhost:5173",
+                "Access-Control-Allow-Origin": origin,
                 "Access-Control-Allow-Credentials": "true",
             }
         )
     except JWTError:
+        origin = request.headers.get("origin", ALLOWED_ORIGINS[0])
         return JSONResponse(
             status_code=401,
             content={"detail": "Invalid token"},
             headers={
-                "Access-Control-Allow-Origin": "http://localhost:5173",
+                "Access-Control-Allow-Origin": origin,
                 "Access-Control-Allow-Credentials": "true",
             }
         )
@@ -89,6 +102,24 @@ app.include_router(productDiscount.router)
 app.include_router(nav_data.router)
 app.include_router(userSearchquery.router)
 app.include_router(timer.router)
+
+@app.get("/")
+async def root():
+    """Root endpoint - API health check"""
+    return {
+        "message": "FastAPI E-commerce Backend API",
+        "status": "running",
+        "version": "1.0.0",
+        "docs": "/docs"
+    }
+
+@app.get("/health")
+async def health_check():
+    """Health check endpoint for monitoring"""
+    return {
+        "status": "healthy",
+        "service": "fastapi-ecommerce-backend"
+    }
 
 @app.on_event("startup")
 async def startup_event():
